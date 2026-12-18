@@ -14,6 +14,8 @@ export async function getMyOrganization() {
     .from('organization_members')
     .select('role, organizations(*)')
     .eq('user_id', userData.user.id)
+    .order('organization_id')
+    .limit(1)
     .maybeSingle()
 
   if (memErr || !membership || !membership.organizations) return null

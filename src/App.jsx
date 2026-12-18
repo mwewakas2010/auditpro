@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabaseClient'
 import { getMyOrganization, createOrganizationForCurrentUser } from './lib/orgRepo'
 import { getInviteOrgName, redeemInvite } from './lib/orgInviteRepo'
+import { isPlatformAdmin } from './lib/platformAdminRepo'
 import Login from './components/Login.jsx'
 import Signup from './components/Signup.jsx'
 import JoinOrganization from './components/JoinOrganization.jsx'
@@ -43,6 +44,14 @@ export default function App() {
     }
     ;(async () => {
       try {
+        // Platform Admins always get the admin app, even if they also belong
+        // to a company, so a company's billing state can never lock them out.
+        const admin = await isPlatformAdmin()
+        if (admin) {
+          setOrg(null)
+          return
+        }
+
         let myOrg = await getMyOrganization()
 
         // Signed in, no org yet, and arrived via a valid invite link -
