@@ -56,6 +56,10 @@ export async function createOrganizationForCurrentUser(orgName) {
   return org.id
 }
 
+// After a trial ends, a company is read-only for this many days, then locked.
+// Keep in step with company_access_state() in the database.
+export const READ_ONLY_DAYS = 7
+
 export function getAccessState(org) {
   if (!org) return { access: 'full' }
 
@@ -64,17 +68,27 @@ export function getAccessState(org) {
   }
 
   const now = new Date()
+  const DAY = 1000 * 60 * 60 * 24
 
   if (org.subscriptionStatus === 'trialing' && org.trialEndsAt) {
     const trialEnd = new Date(org.trialEndsAt)
-    const daysLeft = Math.ceil((trialEnd - now) / (1000 * 60 * 60 * 24))
-    if (daysLeft < 0) return { access: 'restricted', reason: 'trial_expired' }
-    return { access: 'full', trialDaysLeft: Math.max(0, daysLeft) }
+    if (now <= trialEnd) {
+      return { access: 'full', trialDaysLeft: Math.max(0, Math.ceil((trialEnd - now) / DAY)) }
+    }
+    const sinceEnd = now - trialEnd
+    if (sinceEnd <= READ_ONLY_DAYS * DAY) {
+      return {
+        access: 'read_only',
+        reason: 'trial_expired',
+        readOnlyDaysLeft: Math.max(1, Math.ceil(READ_ONLY_DAYS - sinceEnd / DAY)),
+      }
+    }
+    return { access: 'restricted', reason: 'trial_expired' }
   }
 
   if (org.subscriptionStatus === 'past_due' && org.gracePeriodEndsAt) {
     const graceEnd = new Date(org.gracePeriodEndsAt)
-    const daysLeft = Math.ceil((graceEnd - now) / (1000 * 60 * 60 * 24))
+    const daysLeft = Math.ceil((graceEnd - now) / DAY)
     if (daysLeft < 0) return { access: 'restricted', reason: 'grace_expired' }
     return { access: 'full', graceDaysLeft: Math.max(0, daysLeft) }
   }

@@ -115,3 +115,29 @@ export async function removeAllowedDomain(domain) {
   const { error } = await supabase.rpc('platform_remove_allowed_domain', { target_domain: domain })
   if (error) throw error
 }
+
+// ---- Company creation, trial control ----
+
+export async function createCompany({ name, plan, trialDays, modules, logoUrl }) {
+  const { data, error } = await supabase.rpc('platform_create_company', {
+    p_name: name, p_plan: plan, p_trial_days: trialDays, p_modules: modules, p_logo_url: logoUrl || null,
+  })
+  if (error) throw error
+  return data // new company id
+}
+
+export async function extendTrial(organizationId, days) {
+  const { error } = await supabase.rpc('platform_extend_trial', { p_org: organizationId, p_days: days })
+  if (error) throw error
+}
+
+export async function activateCompany(organizationId) {
+  const { error } = await supabase.rpc('platform_activate_company', { p_org: organizationId })
+  if (error) throw error
+}
+
+export async function getTrialsOverview() {
+  const { data, error } = await supabase.rpc('platform_trials_overview')
+  if (error) throw error
+  return data || []
+}

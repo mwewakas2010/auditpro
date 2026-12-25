@@ -31,6 +31,28 @@ const APP_NAV = [
   { key: 'billing', label: 'Billing & Plans', icon: CreditCard },
 ]
 
+function AccessBanner({ accessState }) {
+  if (accessState.access === 'read_only') {
+    const d = accessState.readOnlyDaysLeft
+    return (
+      <div className="bg-majorbg text-major text-xs px-4 py-2.5 border-b border-major/30">
+        <strong>Your trial has ended.</strong> This account is read-only for {d} more day{d === 1 ? '' : 's'}: you can view and
+        export, but saving new or changed records is disabled. Contact SentinelPro to continue.
+      </div>
+    )
+  }
+  if (accessState.access === 'full' && accessState.trialDaysLeft !== undefined && accessState.trialDaysLeft <= 7) {
+    const d = accessState.trialDaysLeft
+    return (
+      <div className="bg-minorbg text-minor text-xs px-4 py-2.5 border-b border-minor/30">
+        <strong>Your trial ends {d === 0 ? 'today' : `in ${d} day${d === 1 ? '' : 's'}`}.</strong> After that the account becomes
+        read-only for 7 days, then locked. Contact SentinelPro to continue without interruption.
+      </div>
+    )
+  }
+  return null
+}
+
 const AUDIT_TAB_MOBILE = {
   setup: { label: 'Setup', icon: FileText },
   checklist: { label: 'Checklist', icon: ListChecks },
@@ -179,6 +201,7 @@ export default function SubscriberShell({ organization }) {
 
       {/* Main content */}
       <div className="flex-1 min-w-0 overflow-y-auto pb-16 md:pb-0">
+        <AccessBanner accessState={accessState} />
         {effectiveSection === 'dashboard' && (
           <OrganizationDashboard organizationId={organization.id} organizationName={organization.name} onBack={null} />
         )}

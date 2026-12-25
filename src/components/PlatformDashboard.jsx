@@ -6,10 +6,12 @@ import {
   listPlatformAdmins, addPlatformAdmin, removePlatformAdmin,
   addExistingUserToOrg, inviteUserByEmail,
   setOrgModules, setOrgSuspended, updateOrgBilling,
+  createCompany, extendTrial, activateCompany, getTrialsOverview,
 } from '../lib/platformAdminRepo'
 
 const MODULE_OPTIONS = [
   { key: 'audits', label: 'Audits' },
+  { key: 'ccvs', label: 'Critical Controls' },
   { key: 'flras', label: 'FLRAs' },
   { key: 'jsas', label: 'JSAs' },
 ]
@@ -112,16 +114,105 @@ export default function PlatformDashboard() {
 
 // ==================== Organizations tab ====================
 
+function accessLabel(t) {
+  const d = t.days_left
+  if (t.access_state === 'locked') {
+    return { text: d != null && d < 0 ? `Locked (trial ended ${Math.abs(d)} day${Math.abs(d) === 1 ? '' : 's'} ago)` : 'Locked', cls: 'bg-majorbg text-major' }
+  }
+  if (t.access_state === 'read_only') {
+    return { text: `Read-only (trial ended ${Math.abs(d)} day${Math.abs(d) === 1 ? '' : 's'} ago)`, cls: 'bg-majorbg text-major' }
+  }
+  if (d == null) return { text: 'Trialing', cls: 'bg-paper text-inksoft' }
+  return {
+    text: d <= 0 ? 'Trial ends today' : `Trial ends in ${d} day${d === 1 ? '' : 's'}`,
+    cls: d <= 7 ? 'bg-minorbg text-minor' : 'bg-paper text-inksoft',
+  }
+}
+
+const EMPTY_FORM = { name: '', adminEmail: '', plan: 'starter', trialDays: 14, modules: ['audits', 'ccvs', 'flras', 'jsas'] }
+
+function TrialsPanel({ onChanged }) {
+  const [trials, setTrials] = useState([])
+  const [busyId, setBusyId] = useState(null)
+  const [msg, setMsg] = useState('')
+
+  const load = () => getTrialsOverview().then(setTrials).catch((err) => setMsg(`Error: ${err.message}`))
+  useEffect(() => { load() }, [])
+
+  const run = async (id, fn, okMsg) => {
+    setBusyId(id); setMsg('')
+    try {
+      await fn()
+      setMsg(okMsg)
+      await load()
+      onChanged && onChanged()
+    } catch (err) {
+      setMsg(`Error: ${err.message}`)
+    }
+    setBusyId(null)
+  }
+
+  return (
+    <div className="bg-white border border-line rounded-md p-4">
+      <div className="font-display text-sm font-semibold text-navy mb-0.5">Trials & access</div>
+      <div className="text-[10.5px] text-inksoft mb-3">
+        Trials ending within 14 days, plus companies that are read-only or locked. After a trial ends a company is read-only for 7 days, then locked.
+      </div>
+      {msg && <div className={`text-xs mb-2 px-2.5 py-1.5 rounded ${msg.startsWith('Error') ? 'bg-majorbg text-major' : 'bg-conformbg text-conform'}`}>{msg}</div>}
+      {!trials.length ? (
+        <div className="text-xs text-inksoft italic">No trials ending soon, and no companies are locked.</div>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          {trials.map((t) => {
+            const lab = accessLabel(t)
+            return (
+              <div key={t.org_id} className="flex flex-wrap items-center justify-between gap-2 border border-line rounded px-3 py-2">
+                <div className="text-xs">
+                  <div className="font-medium">{t.org_name}</div>
+                  <span className={`inline-block mt-0.5 text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full ${lab.cls}`}>{lab.text}</span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[7, 14, 30].map((n) => (
+                    <button
+                      key={n}
+                      disabled={busyId === t.org_id}
+                      onClick={() => run(t.org_id, () => extendTrial(t.org_id, n), `Extended ${t.org_name} by ${n} days.`)}
+                      className="text-[11px] text-navy border border-navy/40 px-2 py-1 rounded disabled:opacity-50"
+                    >
+                      +{n} days
+                    </button>
+                  ))}
+                  <button
+                    disabled={busyId === t.org_id}
+                    onClick={() => run(t.org_id, () => activateCompany(t.org_id), `${t.org_name} is now active.`)}
+                    className="text-[11px] text-white bg-conform px-2 py-1 rounded disabled:opacity-50"
+                  >
+                    Activate
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function OrganizationsTab({ orgs, onRefresh }) {
   const [expandedId, setExpandedId] = useState(null)
   const [showCreateForm, setShowCreateForm] = useState(false)
-  const [newOrgName, setNewOrgName] = useState('')
-  const [newOrgPlan, setNewOrgPlan] = useState('starter')
-  const [newOrgStatus, setNewOrgStatus] = useState('trialing')
+  const [form, setForm] = useState(EMPTY_FORM)
   const [logoPreview, setLogoPreview] = useState(null)
   const [logoFile, setLogoFile] = useState(null)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
+  const [createMsg, setCreateMsg] = useState('')
+  const [trialsKey, setTrialsKey] = useState(0)
+
+  const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+  const toggleFormModule = (key) =>
+    setForm((f) => ({ ...f, modules: f.modules.includes(key) ? f.modules.filter((x) => x !== key) : [...f.modules, key] }))
 
   const handleLogoChange = (e) => {
     const file = e.target.files?.[0]
@@ -132,27 +223,66 @@ function OrganizationsTab({ orgs, onRefresh }) {
     reader.readAsDataURL(file)
   }
 
+  const emailOk = /^\S+@\S+\.\S+$/.test(form.adminEmail.trim())
+  const canCreate = form.name.trim() && emailOk && form.modules.length > 0 && Number(form.trialDays) >= 0
+
   const handleCreate = async () => {
     setCreateError('')
+    setCreateMsg('')
     setCreating(true)
-    try {
-      let logoUrl = null
-      if (logoFile && logoPreview) {
+    const notes = []
+    const adminEmail = form.adminEmail.trim()
+
+    let logoUrl = null
+    if (logoFile && logoPreview) {
+      try {
         const path = `org-logos/${Date.now()}_${logoFile.name}`
         logoUrl = await uploadDataUrl('logos', path, logoPreview)
+      } catch (err) {
+        notes.push(`The logo could not be uploaded (${err.message}), so the company was created without one.`)
       }
-      const newOrgId = await createOrganization(newOrgName, newOrgPlan, newOrgStatus, logoUrl)
-      setNewOrgName('')
-      setNewOrgPlan('starter')
-      setNewOrgStatus('trialing')
-      setLogoFile(null)
-      setLogoPreview(null)
-      setShowCreateForm(false)
-      await onRefresh()
-      setExpandedId(newOrgId) // jump straight to it so the first user can be added
+    }
+
+    let newId
+    try {
+      newId = await createCompany({
+        name: form.name.trim(),
+        plan: form.plan,
+        trialDays: Number(form.trialDays) || 0,
+        modules: form.modules,
+        logoUrl,
+      })
     } catch (err) {
       setCreateError(err.message)
+      setCreating(false)
+      return
     }
+
+    // The company exists now. Add its first admin; if that fails, say so clearly.
+    try {
+      await addExistingUserToOrg(adminEmail, newId, 'admin')
+      notes.unshift(`${adminEmail} was added as Organization Admin.`)
+    } catch (err) {
+      if (err.message.includes('NO_ACCOUNT')) {
+        try {
+          await inviteUserByEmail(adminEmail, newId, 'admin')
+          notes.unshift(`An invite email was sent to ${adminEmail}.`)
+        } catch (inviteErr) {
+          notes.unshift(`The company was created, but the invite to ${adminEmail} failed (${inviteErr.message}). Add the admin from the Users tab.`)
+        }
+      } else {
+        notes.unshift(`The company was created, but adding ${adminEmail} failed (${err.message}). Add the admin from the Users tab.`)
+      }
+    }
+
+    setCreateMsg(`Created ${form.name.trim()}. ${notes.join(' ')}`)
+    setForm(EMPTY_FORM)
+    setLogoFile(null)
+    setLogoPreview(null)
+    setShowCreateForm(false)
+    await onRefresh()
+    setTrialsKey((k) => k + 1)
+    setExpandedId(newId)
     setCreating(false)
   }
 
@@ -160,28 +290,59 @@ function OrganizationsTab({ orgs, onRefresh }) {
 
   return (
     <div className="flex flex-col gap-2.5">
+      <TrialsPanel key={trialsKey} onChanged={onRefresh} />
+
       <div className="flex justify-end">
         <button onClick={() => setShowCreateForm(!showCreateForm)} className="text-xs bg-navy text-white px-3 py-1.5 rounded">
-          {showCreateForm ? 'Cancel' : '+ New Organization'}
+          {showCreateForm ? 'Cancel' : '+ New Company'}
         </button>
       </div>
 
+      {createMsg && (
+        <div className={`text-xs px-3 py-2 rounded ${createMsg.includes('failed') || createMsg.includes('could not') ? 'bg-minorbg text-minor' : 'bg-conformbg text-conform'}`}>
+          {createMsg}
+        </div>
+      )}
+
       {showCreateForm && (
         <div className="bg-white border border-line rounded-md p-4">
-          <div className="text-[11px] font-semibold text-navy2 uppercase tracking-wide mb-2">Create Organization</div>
+          <div className="text-[11px] font-semibold text-navy2 uppercase tracking-wide mb-2">New Company</div>
           {createError && <div className="text-xs text-major bg-majorbg border border-major rounded p-2 mb-2">{createError}</div>}
-          <div className="flex flex-col gap-2 max-w-sm">
-            <input className={inputCls} placeholder="Organization name" value={newOrgName} onChange={(e) => setNewOrgName(e.target.value)} />
-            <div className="flex gap-2">
-              <select className={inputCls} value={newOrgPlan} onChange={(e) => setNewOrgPlan(e.target.value)}>
-                <option value="starter">Starter</option>
-                <option value="growth">Growth</option>
-                <option value="pro">Pro</option>
-              </select>
-              <select className={inputCls} value={newOrgStatus} onChange={(e) => setNewOrgStatus(e.target.value)}>
-                <option value="trialing">Trialing (14-day trial)</option>
-                <option value="active">Active</option>
-              </select>
+          <div className="flex flex-col gap-3 max-w-md">
+            <div>
+              <label className="block text-[10px] font-semibold text-navy2 uppercase mb-1">Company name</label>
+              <input className={`${inputCls} w-full`} placeholder="e.g. Mining Haulage Company Ltd" value={form.name} onChange={(e) => setField('name', e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-[10px] font-semibold text-navy2 uppercase mb-1">First admin email</label>
+              <input className={`${inputCls} w-full`} type="email" placeholder="admin@company.com" value={form.adminEmail} onChange={(e) => setField('adminEmail', e.target.value)} />
+              <div className="text-[10px] text-inksoft mt-1">Existing account → added at once as Organization Admin. New email → sent an invite email.</div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <div>
+                <label className="block text-[10px] font-semibold text-navy2 uppercase mb-1">Plan</label>
+                <select className={inputCls} value={form.plan} onChange={(e) => setField('plan', e.target.value)}>
+                  <option value="starter">Starter</option>
+                  <option value="growth">Growth</option>
+                  <option value="pro">Pro</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-semibold text-navy2 uppercase mb-1">Trial days</label>
+                <input className={`${inputCls} w-24`} type="number" min="0" max="365" value={form.trialDays} onChange={(e) => setField('trialDays', e.target.value)} />
+                <div className="text-[10px] text-inksoft mt-1">0 = start as Active, no trial</div>
+              </div>
+            </div>
+            <div>
+              <label className="block text-[10px] font-semibold text-navy2 uppercase mb-1">Modules</label>
+              <div className="flex flex-wrap gap-2">
+                {MODULE_OPTIONS.map((m) => (
+                  <button key={m.key} type="button" onClick={() => toggleFormModule(m.key)}
+                    className={`text-xs px-2.5 py-1.5 rounded border ${form.modules.includes(m.key) ? 'bg-navy text-white border-navy' : 'border-line bg-white'}`}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="block text-[10px] font-semibold text-navy2 uppercase mb-1">Logo (optional)</label>
@@ -190,10 +351,10 @@ function OrganizationsTab({ orgs, onRefresh }) {
                 <input type="file" accept="image/*" onChange={handleLogoChange} className="text-[10px]" />
               </div>
             </div>
-            <button disabled={creating || !newOrgName.trim()} onClick={handleCreate} className="text-xs bg-navy text-white px-3 py-1.5 rounded disabled:opacity-50 self-start">
-              {creating ? 'Creating…' : 'Create Organization'}
+            <button disabled={creating || !canCreate} onClick={handleCreate} className="text-xs bg-navy text-white px-3 py-1.5 rounded disabled:opacity-50 self-start">
+              {creating ? 'Creating…' : 'Create Company'}
             </button>
-            <div className="text-[10px] text-inksoft">You won't be added as a member — add the client's first user below once it's created.</div>
+            <div className="text-[10px] text-inksoft">You are not added as a member of the new company.</div>
           </div>
         </div>
       )}
@@ -220,7 +381,7 @@ function OrganizationsTab({ orgs, onRefresh }) {
 }
 
 function OrgDetailPanel({ org, onRefresh }) {
-  const [modules, setModules] = useState(org.enabled_modules || ['audits', 'flras', 'jsas'])
+  const [modules, setModules] = useState(org.enabled_modules || ['audits', 'ccvs', 'flras', 'jsas'])
   const [planTier, setPlanTier] = useState(org.plan_tier || 'starter')
   const [subStatus, setSubStatus] = useState(org.subscription_status || 'trialing')
   const [billingInterval, setBillingInterval] = useState(org.billing_interval || 'monthly')
