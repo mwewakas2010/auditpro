@@ -102,7 +102,7 @@ export default function PlatformDashboard() {
       {loading ? (
         <div className="text-sm text-inksoft">Loading…</div>
       ) : tab === 'organizations' ? (
-        <OrganizationsTab orgs={orgs} onRefresh={() => listAllOrganizations().then(setOrgs)} />
+        <OrganizationsTab orgs={orgs} onRefresh={() => Promise.all([listAllOrganizations(), getBillingSummary()]).then(([o, b]) => { setOrgs(o); setBillingSummary(b) })} />
       ) : tab === 'users' ? (
         <UsersTab orgs={orgs} />
       ) : (
