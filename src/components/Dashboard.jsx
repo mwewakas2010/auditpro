@@ -152,7 +152,9 @@ export default function Dashboard({ onOpenOrgDashboard }) {
               <GaugeChart culture={p.culture} size={280} />
             </div>
             <ComponentBreakdownList culture={p.culture} />
-            <div className="text-[10px] text-inksoft text-right mt-2">score &middot; weight</div>
+            {p.culture && CULTURE_COMPONENTS.some((c) => p.culture[c.key] != null) && (
+              <div className="text-[10px] text-inksoft text-right mt-2">score &middot; weight</div>
+            )}
           </div>
         ))}
       </div>
