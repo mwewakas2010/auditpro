@@ -15,6 +15,7 @@ import {
 import { generateJSAPdf } from '../utils/jsaPdfExport'
 import HazardIcon from './HazardIcon.jsx'
 import SignaturePad from './SignaturePad.jsx'
+import { friendlyError } from '../lib/friendlyError'
 
 function emptyMeta() {
   return {
@@ -204,7 +205,7 @@ export default function JSAEditor({ jsaId, organizationId, onExit }) {
       setSaveMsg(
         looksLikeNetworkFailure
           ? "Could not reach the server — saved on this device instead. Will retry automatically once back online."
-          : `Error: ${err.message || 'Save was rejected by the server.'} (Your work is still saved on this device.)`
+          : `Error: ${friendlyError(err)} (Your work is still saved on this device.)`
       )
     }
     setSaving(false)
@@ -227,7 +228,7 @@ export default function JSAEditor({ jsaId, organizationId, onExit }) {
       setSignoffs(await loadJSASignoffs(id))
       setSigning(null)
     } catch (err) {
-      setSignError(err.message)
+      setSignError(friendlyError(err))
     }
   }
 
@@ -246,7 +247,7 @@ export default function JSAEditor({ jsaId, organizationId, onExit }) {
       setSignoffs(await loadJSASignoffs(id))
       setSigning(null)
     } catch (err) {
-      setSignError(err.message)
+      setSignError(friendlyError(err))
     }
   }
 
@@ -265,7 +266,7 @@ export default function JSAEditor({ jsaId, organizationId, onExit }) {
       setDailyReviews(await loadJSADailyReviews(id))
       setSigning(null)
     } catch (err) {
-      setSignError(err.message)
+      setSignError(friendlyError(err))
     }
   }
 

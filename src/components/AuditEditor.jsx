@@ -8,6 +8,7 @@ import AuditSetup from './AuditSetup.jsx'
 import Checklist from './Checklist.jsx'
 import Findings from './Findings.jsx'
 import ReportSignoff from './ReportSignoff.jsx'
+import { friendlyError } from '../lib/friendlyError'
 
 export const AUDIT_TABS = [
   { key: 'setup', num: '01', label: 'Audit Setup' },
@@ -253,7 +254,7 @@ export default function AuditEditor({ auditId, activeTab, onExit, onAuditSaved, 
         // A real error came back from the server (permissions, invalid data,
         // etc.) - show it plainly rather than mislabeling it as offline.
         // The local copy is still safe, but this needs actual attention.
-        setSaveMsg(`Error: ${err.message || 'Save was rejected by the server.'} (Your work is still saved on this device.)`)
+        setSaveMsg(`Error: ${friendlyError(err)} (Your work is still saved on this device.)`)
       }
     }
     setSaving(false)

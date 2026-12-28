@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listCCVTargets, upsertCCVTarget, deleteCCVTarget, getCCVTargetPerformance } from '../lib/ccvTargetsRepo'
+import { friendlyError } from '../lib/friendlyError'
 
 const DIMENSIONS = [
   { key: 'overall', label: 'Overall' },
@@ -50,7 +51,7 @@ export default function CCVTargetsPanel({ organizationId = null, companyId = nul
       setTargets(t)
       setPerformance(p)
     } catch (err) {
-      setError(err.message)
+      setError(friendlyError(err))
     }
     setLoading(false)
   }
@@ -71,7 +72,7 @@ export default function CCVTargetsPanel({ organizationId = null, companyId = nul
       setShowForm(false)
       refresh()
     } catch (err) {
-      setError(err.message)
+      setError(friendlyError(err))
     }
   }
 
@@ -81,7 +82,7 @@ export default function CCVTargetsPanel({ organizationId = null, companyId = nul
       await deleteCCVTarget(id)
       refresh()
     } catch (err) {
-      setError(err.message)
+      setError(friendlyError(err))
     }
   }
 

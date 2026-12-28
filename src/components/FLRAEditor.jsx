@@ -9,6 +9,7 @@ import { SAFETY_CHECK_ITEMS, FATAL_RISK_CONTROLS, FLRA_INSTRUCTIONS, HIERARCHY_O
 import { generateFLRAPdf } from '../utils/flraPdfExport'
 import HazardIcon from './HazardIcon.jsx'
 import SignaturePad from './SignaturePad.jsx'
+import { friendlyError } from '../lib/friendlyError'
 
 const FATAL_RISKS = Object.keys(FATAL_RISK_CONTROLS)
 
@@ -267,7 +268,7 @@ export default function FLRAEditor({ flraId, organizationId, initialCompanyId, i
       setSaveMsg(
         looksLikeNetworkFailure
           ? "Could not reach the server — saved on this device instead. Will retry automatically once back online."
-          : `Error: ${err.message || 'Save was rejected by the server.'} (Your work is still saved on this device.)`
+          : `Error: ${friendlyError(err)} (Your work is still saved on this device.)`
       )
     }
     setSaving(false)
@@ -293,7 +294,7 @@ export default function FLRAEditor({ flraId, organizationId, initialCompanyId, i
       setSignoffs(fresh)
       setSigningRole(null)
     } catch (err) {
-      setSignError(err.message)
+      setSignError(friendlyError(err))
     }
   }
 

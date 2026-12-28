@@ -3,6 +3,7 @@ import { generateAuditPdf } from '../utils/pdfExport'
 import { getStandardInfo } from '../data/standards'
 import { signAudit, loadAuditSignoffs, getSavedSignature, saveSignatureForReuse } from '../lib/signatureRepo'
 import SignaturePad from './SignaturePad.jsx'
+import { friendlyError } from '../lib/friendlyError'
 
 function conclusionOptions(policyName) {
   return [
@@ -61,7 +62,7 @@ export default function ReportSignoff({ audit, setAudit, checklist, scope, claus
       const fresh = await loadAuditSignoffs(audit.id)
       setSignoffs(fresh)
     } catch (err) {
-      setSignError(err.message)
+      setSignError(friendlyError(err))
     }
   }
 

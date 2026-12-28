@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabaseClient'
 import CameraCapture from './CameraCapture.jsx'
 import SignaturePad from './SignaturePad.jsx'
 import HazardIcon from './HazardIcon.jsx'
+import { friendlyError } from '../lib/friendlyError'
 
 function emptyMeta() {
   return { assessors: '', dateTime: '', location: '', department: '', section: '', status: 'in_progress' }
@@ -70,7 +71,7 @@ export default function CCVEditor({ ccvId, templateId, organizationId = null, on
       setLinkMsg('Linked to the scheduled CCV.')
       setMatchingSchedule((rows) => rows.filter((r) => r.id !== scheduleId))
     } catch (err) {
-      setLinkMsg(`Error: ${err.message}`)
+      setLinkMsg(`Error: ${friendlyError(err)}`)
     }
     setLinking(false)
   }
@@ -241,7 +242,7 @@ export default function CCVEditor({ ccvId, templateId, organizationId = null, on
       if (looksLikeNetworkFailure) {
         setSaveMsg("Could not reach the server — saved on this device instead. Will retry automatically once back online.")
       } else {
-        setSaveMsg(`Error: ${err.message || 'Save was rejected by the server.'} (Your work is still saved on this device.)`)
+        setSaveMsg(`Error: ${friendlyError(err)} (Your work is still saved on this device.)`)
       }
     }
     setSaving(false)
@@ -269,7 +270,7 @@ export default function CCVEditor({ ccvId, templateId, organizationId = null, on
       setSignoffs(fresh)
       setSigning(false)
     } catch (err) {
-      setSignError(err.message)
+      setSignError(friendlyError(err))
     }
   }
 
