@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabaseClient'
-import { getMyOrganization, createOrganizationForCurrentUser } from './lib/orgRepo'
+import { getMyOrganization } from './lib/orgRepo'
 import { getInviteOrgName, redeemInvite } from './lib/orgInviteRepo'
 import { isPlatformAdmin } from './lib/platformAdminRepo'
 import Login from './components/Login.jsx'
-import Signup from './components/Signup.jsx'
+import NoCompany from './components/NoCompany.jsx'
 import JoinOrganization from './components/JoinOrganization.jsx'
 import Shell from './components/Shell.jsx'
 import SubscriberShell from './components/SubscriberShell.jsx'
@@ -16,8 +16,8 @@ function getInviteTokenFromUrl() {
 
 export default function App() {
   const [session, setSession] = useState(undefined)
-  const [authScreen, setAuthScreen] = useState('login') // 'login' | 'signup'
   const [org, setOrg] = useState(undefined)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [inviteToken] = useState(getInviteTokenFromUrl)
   const [inviteOrgName, setInviteOrgName] = useState(undefined)
 
@@ -47,6 +47,7 @@ export default function App() {
         // Platform Admins always get the admin app, even if they also belong
         // to a company, so a company's billing state can never lock them out.
         const admin = await isPlatformAdmin()
+        setIsAdmin(admin)
         if (admin) {
           setOrg(null)
           return
@@ -66,12 +67,6 @@ export default function App() {
           }
         }
 
-        const pendingOrgName = session.user?.user_metadata?.pending_org_name
-        if (!myOrg && pendingOrgName) {
-          await createOrganizationForCurrentUser(pendingOrgName)
-          await supabase.auth.updateUser({ data: { pending_org_name: null } })
-          myOrg = await getMyOrganization()
-        }
         setOrg(myOrg)
       } catch {
         setOrg(null)
@@ -97,12 +92,11 @@ export default function App() {
         />
       )
     }
-    return authScreen === 'signup' ? (
-      <Signup onSwitchToLogin={() => setAuthScreen('login')} />
-    ) : (
-      <Login onSwitchToSignup={() => setAuthScreen('signup')} />
-    )
+    return <Login />
   }
 
-  return org ? <SubscriberShell organization={org} /> : <Shell />
+  // Companies are created by Platform Admins only. A signed-in person with no company
+  // and no Platform Admin rights has nothing to open.
+  if (org) return <SubscriberShell organization={org} />
+  return isAdmin ? <Shell /> : <NoCompany />
 }

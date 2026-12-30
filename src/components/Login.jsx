@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 
-export default function Login({ onSwitchToSignup }) {
+export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -50,15 +50,8 @@ export default function Login({ onSwitchToSignup }) {
           {loading ? 'Signing in…' : 'Sign in'}
         </button>
 
-        <button
-          type="button"
-          onClick={onSwitchToSignup}
-          className="w-full text-xs text-navy2 mt-4 text-center"
-        >
-          New organization? Sign up
-        </button>
         <div className="text-[11px] text-inksoft mt-3 text-center">
-          SentinelPro consultant accounts are created in the Supabase dashboard.
+          Accounts are created by invitation. Ask your company administrator or SentinelPro for access.
         </div>
       </form>
     </div>
