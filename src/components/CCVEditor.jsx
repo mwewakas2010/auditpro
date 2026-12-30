@@ -11,6 +11,7 @@ import CameraCapture from './CameraCapture.jsx'
 import SignaturePad from './SignaturePad.jsx'
 import HazardIcon from './HazardIcon.jsx'
 import { friendlyError } from '../lib/friendlyError'
+import DepartmentField from './DepartmentField.jsx'
 
 function emptyMeta() {
   return { assessors: '', dateTime: '', location: '', department: '', section: '', status: 'in_progress' }
@@ -379,7 +380,7 @@ export default function CCVEditor({ ccvId, templateId, organizationId = null, on
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-navy2 mb-1.5 uppercase tracking-wide">Department</label>
-          <input className={inputCls} value={meta.department} onChange={(e) => setMeta({ ...meta, department: e.target.value })} />
+          <DepartmentField organizationId={organizationId} value={meta.department} inputCls={inputCls} onChange={(text) => setMeta({ ...meta, department: text })} />
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-navy2 mb-1.5 uppercase tracking-wide">Section</label>

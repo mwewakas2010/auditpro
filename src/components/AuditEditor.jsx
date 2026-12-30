@@ -340,6 +340,7 @@ export default function AuditEditor({ auditId, activeTab, onExit, onAuditSaved, 
             clauses={clauses}
             onStandardChange={handleStandardChange}
             mode={mode}
+            organizationId={organizationId}
           />
         )}
         {activeTab === 'checklist' && (

@@ -9,6 +9,7 @@ import FLRAEditor from './FLRAEditor.jsx'
 import Billing from './Billing.jsx'
 import InviteTeamMember from './InviteTeamMember.jsx'
 import TeamManagement from './TeamManagement.jsx'
+import Departments from './Departments.jsx'
 import OrganizationDashboard from './OrganizationDashboard.jsx'
 import {
   ClipboardList,
@@ -21,6 +22,7 @@ import {
   LogOut,
   CreditCard,
   Users,
+  Building2,
   LayoutDashboard,
 } from 'lucide-react'
 
@@ -71,7 +73,12 @@ export default function SubscriberShell({ organization }) {
 
   const accessState = getAccessState(organization)
   const effectiveSection = accessState.access === 'restricted' ? 'billing' : section
-  const navItems = organization.role === 'admin' ? [...APP_NAV, { key: 'team', label: 'Team', icon: Users }] : APP_NAV
+  const canEditDepts = organization.role === 'admin' || organization.role === 'manager'
+  const navItems = [
+    ...APP_NAV,
+    ...(canEditDepts ? [{ key: 'departments', label: 'Departments', icon: Building2 }] : []),
+    ...(organization.role === 'admin' ? [{ key: 'team', label: 'Team', icon: Users }] : []),
+  ]
 
   const goToSection = (key) => {
     setSection(key)
@@ -209,6 +216,7 @@ export default function SubscriberShell({ organization }) {
         {effectiveSection === 'flras' && <FLRAList onOpen={openFLRA} onNew={newFLRA} />}
         {effectiveSection === 'billing' && <Billing organization={organization} accessState={accessState} />}
         {effectiveSection === 'team' && organization.role === 'admin' && <TeamManagement organizationId={organization.id} />}
+        {effectiveSection === 'departments' && canEditDepts && <Departments organizationId={organization.id} />}
         {effectiveSection === 'editor' && (
           <AuditEditor
             key={editorKey}

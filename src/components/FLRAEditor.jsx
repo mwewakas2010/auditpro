@@ -10,6 +10,7 @@ import { generateFLRAPdf } from '../utils/flraPdfExport'
 import HazardIcon from './HazardIcon.jsx'
 import SignaturePad from './SignaturePad.jsx'
 import { friendlyError } from '../lib/friendlyError'
+import DepartmentField from './DepartmentField.jsx'
 
 const FATAL_RISKS = Object.keys(FATAL_RISK_CONTROLS)
 
@@ -425,7 +426,7 @@ export default function FLRAEditor({ flraId, organizationId, initialCompanyId, i
           </div>
           <div className="md:col-span-2">
             <label className="block text-[11px] font-semibold text-navy2 mb-1.5 uppercase tracking-wide">Department / Work Area</label>
-            <input className={inputCls} value={meta.departmentArea} onChange={(e) => setMeta({ ...meta, departmentArea: e.target.value })} />
+            <DepartmentField organizationId={organizationId} value={meta.departmentArea} inputCls={inputCls} placeholder="Select a department or type a work area" onChange={(text) => setMeta({ ...meta, departmentArea: text })} />
           </div>
         </div>
 

@@ -10,6 +10,7 @@ import {
 } from '../data/schemes'
 import { listCompanies, createCompany, createDepartment } from '../lib/companyRepo'
 import { cacheCompaniesList, getCachedCompaniesList } from '../lib/offlineStore'
+import DepartmentField from './DepartmentField.jsx'
 
 const METHODS = [
   { key: 'interviews', label: 'Interviews' },
@@ -31,7 +32,7 @@ function Field({ label, children }) {
 const inputCls =
   'w-full px-2.5 py-2 border border-line rounded text-[13.5px] bg-[#FCFBF8] text-ink focus:outline focus:outline-2 focus:outline-gold'
 
-export default function AuditSetup({ audit, setAudit, scope, setScope, clauses, onStandardChange, mode = 'consultant' }) {
+export default function AuditSetup({ audit, setAudit, scope, setScope, clauses, onStandardChange, mode = 'consultant', organizationId = null }) {
   const update = (key) => (e) => setAudit({ ...audit, [key]: e.target.value })
   const [companies, setCompanies] = useState([])
   const [companiesError, setCompaniesError] = useState('')
@@ -197,27 +198,13 @@ export default function AuditSetup({ audit, setAudit, scope, setScope, clauses, 
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Field label="Department / Section">
-            {mode === 'consultant' ? (
-              <select
-                className={inputCls}
-                value={audit.department_id || ''}
-                onChange={handleDepartmentChange}
-                disabled={!audit.company_id}
-              >
-                <option value="" disabled>{audit.company_id ? 'Select a department…' : 'Select a company first'}</option>
-                {(selectedCompany?.company_departments || []).map((d) => (
-                  <option key={d.id} value={d.id}>{d.name}</option>
-                ))}
-                {audit.company_id && <option value="__new__">+ New department…</option>}
-              </select>
-            ) : (
-              <input
-                className={inputCls}
-                value={audit.department}
-                onChange={update('department')}
-                placeholder="e.g. Warehouse Operations"
-              />
-            )}
+            <DepartmentField
+              organizationId={organizationId}
+              value={audit.department}
+              inputCls={inputCls}
+              placeholder="e.g. Warehouse Operations"
+              onChange={(text, deptId) => setAudit({ ...audit, department: text, department_id: null, org_department_id: deptId })}
+            />
           </Field>
           <Field label="Process Owner">
             <input className={inputCls} value={audit.process_owner} onChange={update('process_owner')} />
