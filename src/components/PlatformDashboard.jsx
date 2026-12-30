@@ -6,7 +6,7 @@ import {
   listPlatformAdmins, addPlatformAdmin, removePlatformAdmin,
   addExistingUserToOrg, inviteUserByEmail,
   setOrgModules, setOrgSuspended, updateOrgBilling,
-  createCompany, extendTrial, activateCompany, getTrialsOverview,
+  createCompany, extendTrial, activateCompany, getTrialsOverview, deleteCompanyPermanently,
 } from '../lib/platformAdminRepo'
 
 const MODULE_OPTIONS = [
@@ -507,6 +507,51 @@ function OrgDetailPanel({ org, onRefresh }) {
           </div>
         </div>
       </div>
+
+      <DeleteCompanySection org={org} onDeleted={onRefresh} />
+    </div>
+  )
+}
+
+function DeleteCompanySection({ org, onDeleted }) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const matches = typed.trim() === (org.name || '').trim()
+
+  const doDelete = async () => {
+    setBusy(true); setErr('')
+    try {
+      await deleteCompanyPermanently(org.id, typed)
+      onDeleted()
+    } catch (e) {
+      setErr(e.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-6 pt-4 border-t border-line">
+      {!open ? (
+        <button onClick={() => setOpen(true)} className="text-xs text-major underline">Delete this company…</button>
+      ) : (
+        <div className="border border-major rounded p-3 bg-majorbg/40">
+          <div className="text-xs font-semibold text-major mb-1">Permanently delete {org.name}</div>
+          <div className="text-[11px] text-inksoft mb-2">
+            This removes the company, its members, invites, departments and ALL of its audits, CCVs, FLRAs and JSAs with their findings and sign-offs. It cannot be undone. Uploaded files are not removed. User accounts stay.
+          </div>
+          <div className="text-[11px] text-navy2 mb-1">Type the company name to confirm:</div>
+          <div className="flex flex-wrap gap-2 items-center">
+            <input className="px-2.5 py-1.5 border border-line rounded text-xs" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={org.name} />
+            <button disabled={!matches || busy} onClick={doDelete} className="text-xs bg-major text-white px-3 py-1.5 rounded disabled:opacity-40">
+              {busy ? 'Deleting…' : 'Delete permanently'}
+            </button>
+            <button disabled={busy} onClick={() => { setOpen(false); setTyped(''); setErr('') }} className="text-xs text-inksoft underline">Cancel</button>
+          </div>
+          {err && <div className="text-[11px] text-major mt-2">Error: {err}</div>}
+        </div>
+      )}
     </div>
   )
 }

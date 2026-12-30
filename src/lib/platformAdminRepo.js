@@ -141,3 +141,8 @@ export async function getTrialsOverview() {
   if (error) throw error
   return data || []
 }
+
+export async function deleteCompanyPermanently(organizationId, confirmName) {
+  const { error } = await supabase.rpc('platform_delete_company', { p_org: organizationId, p_confirm_name: confirmName })
+  if (error) throw error
+}
